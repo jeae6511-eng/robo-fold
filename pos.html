@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robophone POS</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #050807;
+  color: white;
+  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.terminal {
+  width: 100%;
+  max-width: 430px;
+  padding: 28px 22px;
+  text-align: center;
+}
+
+.logo {
+  color: #38f58b;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.subtitle {
+  color: #82948a;
+  font-size: 11px;
+  letter-spacing: 3px;
+  margin-top: 8px;
+}
+
+.status {
+  margin: 35px 0 25px;
+  color: #38f58b;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.amount {
+  font-size: 65px;
+  font-weight: 700;
+  margin: 20px 0;
+}
+
+.currency {
+  color: #38f58b;
+  font-size: 30px;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+button {
+  border: 1px solid #244c36;
+  background: #101c15;
+  color: white;
+  padding: 19px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+button.selected {
+  border: 2px solid #38f58b;
+  color: #38f58b;
+}
+
+.custom {
+  width: 100%;
+  margin-top: 15px;
+  padding: 17px;
+  border-radius: 12px;
+  background: #101c15;
+  border: 1px solid #244c36;
+  color: white;
+  font-size: 18px;
+}
+
+.start {
+  width: 100%;
+  margin-top: 25px;
+  padding: 22px;
+  background: #38f58b;
+  color: #031008;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.success {
+  display: none;
+  margin-top: 30px;
+}
+
+.check {
+  font-size: 75px;
+  color: #38f58b;
+}
+
+.success h2 {
+  color: #38f58b;
+  font-size: 22px;
+}
+
+.note {
+  color: #839087;
+  font-size: 11px;
+  margin-top: 35px;
+}
+</style>
+</head>
+<body>
+
+<div class="terminal">
+  <div class="logo">ROBOPHONE</div>
+  <div class="subtitle">PAYMENT TERMINAL</div>
+
+  <div class="status" id="status">● TERMINAL READY</div>
+
+  <div class="amount">
+    <span class="currency">€</span><span id="amount">5.00</span>
+  </div>
+
+  <div class="buttons">
+    <button onclick="selectAmount(1,this)">€1</button>
+    <button class="selected" onclick="selectAmount(5,this)">€5</button>
+    <button onclick="selectAmount(10,this)">€10</button>
+    <button onclick="selectAmount(20,this)">€20</button>
+  </div>
+
+  <input class="custom" id="custom"
+    type="number" min="0.01" step="0.01"
+    placeholder="Enter custom amount (€)">
+
+  <button class="start" onclick="startPayment()">
+    START PAYMENT
+  </button>
+
+  <div class="success" id="success">
+    <div class="check">✓</div>
+    <h2>DEMO PAYMENT SUCCESSFUL</h2>
+    <p id="paidAmount"></p>
+    <button onclick="resetTerminal()">NEW PAYMENT</button>
+  </div>
+
+  <div class="note">
+    DEMONSTRATION ONLY · NO REAL PAYMENT
+  </div>
+</div>
+
+<script>
+let selectedAmount = 5;
+
+function selectAmount(value, button) {
+  selectedAmount = value;
+  document.getElementById("amount").textContent =
+    value.toFixed(2);
+  document.getElementById("custom").value = "";
+
+  document.querySelectorAll(".buttons button")
+    .forEach(b => b.classList.remove("selected"));
+
+  button.classList.add("selected");
+}
+
+function startPayment() {
+  const custom = document.getElementById("custom").value;
+
+  const amount = custom !== ""
+    ? Number(custom)
+    : selectedAmount;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Enter a valid amount");
+    return;
+  }
+
+  document.getElementById("amount").textContent =
+    amount.toFixed(2);
+
+  document.getElementById("status").textContent =
+    "● DEMO MODE";
+
+  document.querySelector(".buttons").style.display = "none";
+  document.getElementById("custom").style.display = "none";
+  document.querySelector(".start").style.display = "none";
+
+  // Демонстрация, а не подтверждение реального платежа.
+  setTimeout(() => {
+    document.getElementById("success").style.display = "block";
+    document.getElementById("paidAmount").textContent =
+      "Demo amount: €" + amount.toFixed(2);
+    document.getElementById("status").textContent =
+      "● DEMO COMPLETE";
+  }, 1200);
+}
+
+function resetTerminal() {
+  document.getElementById("success").style.display = "none";
+  document.querySelector(".buttons").style.display = "grid";
+  document.getElementById("custom").style.display = "block";
+  document.querySelector(".start").style.display = "block";
+  document.getElementById("status").textContent =
+    "● TERMINAL READY";
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,516 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>RoboPhone Scanner</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#080d18;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px;
+ background:#111e32;
+ border-bottom:1px solid #30415c;
+}
+header h1{margin:0;font-size:26px}
+header p{color:#aabbd1;margin-bottom:0}
+main{max-width:650px;margin:auto;padding:15px}
+.card{
+ background:#111e32;
+ border:1px solid #2b3d59;
+ border-radius:16px;
+ padding:17px;
+ margin-bottom:15px;
+}
+h2{font-size:19px;margin-top:0}
+button{
+ background:#2878ff;
+ color:white;
+ border:0;
+ border-radius:10px;
+ padding:13px;
+ font-weight:bold;
+ font-size:15px;
+ cursor:pointer;
+}
+button.secondary{background:#34445c}
+button.danger{background:#a53243}
+input{
+ width:100%;
+ padding:13px;
+ border-radius:9px;
+ border:1px solid #41516b;
+ background:#091323;
+ color:white;
+ margin:7px 0 13px;
+ font-size:16px;
+}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row button{flex:1}
+#reader{width:100%;overflow:hidden;border-radius:12px}
+#status{color:#a9c4ed;font-size:14px}
+.item{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ padding:12px 0;
+ border-bottom:1px solid #34445c;
+}
+.item small{display:block;color:#aabbd1;margin-top:5px}
+.total{font-size:25px;font-weight:bold;margin:18px 0}
+.hidden{display:none!important}
+
+/* ЧЕК */
+#receipt{
+ background:white;
+ color:black;
+ width:100%;
+ max-width:380px;
+ margin:15px auto;
+ padding:18px;
+ font-family:"Courier New",monospace;
+ font-size:13px;
+}
+.receipt-title{text-align:center;font-size:22px;font-weight:bold}
+.receipt-center{text-align:center}
+.receipt-line{
+ border-top:1px dashed black;
+ margin:12px 0;
+}
+.receipt-row{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+ margin:8px 0;
+}
+.receipt-total{font-weight:bold;font-size:18px}
+.receipt-small{text-align:center;font-size:10px}
+#qr{
+ display:flex;
+ justify-content:center;
+ margin:15px auto 5px;
+}
+#receiptBarcode{
+ width:100%;
+ height:60px;
+}
+.receipt-footer{text-align:center;font-weight:bold;margin-top:12px}
+@media print{
+ @page{
+  size:58mm 200mm;
+  margin:0;
+ }
+ html,body{
+  width:58mm!important;
+  margin:0!important;
+  padding:0!important;
+  background:white!important;
+  color:black!important;
+ }
+ header,main>.card,.no-print{
+  display:none!important;
+ }
+ main{
+  display:block!important;
+  width:58mm!important;
+  max-width:58mm!important;
+  margin:0!important;
+  padding:0!important;
+ }
+ #receiptSection{
+  display:block!important;
+  width:58mm!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:white!important;
+ }
+ #receipt{
+  display:block!important;
+  width:58mm!important;
+  max-width:58mm!important;
+  margin:0!important;
+  padding:3mm!important;
+  font-size:10px!important;
+  box-shadow:none!important;
+  color:black!important;
+  background:white!important;
+  page-break-inside:avoid;
+ }
+ #receiptBarcode{width:100%!important}
+ #qr img{max-width:30mm!important;height:auto!important}
+}
+</style>
+</head>
+
+<body>
+<header>
+<h1>RoboPhone Scanner</h1>
+<p>Smart Scanner & Receipt System</p>
+</header>
+
+<main>
+
+<section class="card">
+<h2>Сканер товаров</h2>
+<div id="reader"></div>
+<p id="status">Нажми «Запустить камеру».</p>
+<div class="row">
+<button onclick="startScanner()">Запустить камеру</button>
+<button class="secondary" onclick="stopScanner()">Остановить</button>
+</div>
+</section>
+
+<section class="card">
+<h2>Добавить товар вручную</h2>
+<label>Штрихкод</label>
+<input id="code" placeholder="Штрихкод" inputmode="numeric">
+<label>Название товара</label>
+<input id="name" placeholder="Например, Oreo">
+<label>Цена (€)</label>
+<input id="price" type="number" min="0" step="0.01" placeholder="2.50">
+<button onclick="addProduct()" style="width:100%">Добавить товар</button>
+</section>
+
+<section class="card">
+<h2>Корзина</h2>
+<div id="cart"></div>
+<div class="total">Итого: <span id="total">0.00</span> €</div>
+<button onclick="createReceipt()" style="width:100%">Создать чек</button>
+<button class="danger" onclick="clearCart()" style="width:100%;margin-top:9px">Очистить корзину</button>
+</section>
+
+<section class="card hidden" id="receiptSection">
+<h2>Твой кассовый чек</h2>
+
+<div id="receipt">
+<div class="receipt-title">ROBO PHONE</div>
+<div class="receipt-center">STORE RECEIPT</div>
+<div class="receipt-line"></div>
+
+<div>Магазин: RoboPhone</div>
+<div>Дата: <span id="receiptDate"></span></div>
+<div>Чек №: <span id="receiptNumber"></span></div>
+
+<div class="receipt-line"></div>
+<div class="receipt-row">
+<strong>ТОВАР</strong>
+<strong>СУММА</strong>
+</div>
+<div id="receiptItems"></div>
+
+<div class="receipt-line"></div>
+<div class="receipt-row receipt-total">
+<span>ИТОГО:</span>
+<span id="receiptTotal"></span>
+</div>
+
+<div class="receipt-row">
+<span>Оплата:</span>
+<span>DEMO</span>
+</div>
+
+<div class="receipt-line"></div>
+<div class="receipt-center">Спасибо за покупку!</div>
+<div class="receipt-center">ROBO PHONE</div>
+
+<div id="qr"></div>
+<div class="receipt-small">QR-КОД ПОКУПКИ</div>
+
+<svg id="receiptBarcode"></svg>
+<div class="receipt-small">НОМЕР ЧЕКА</div>
+
+<div class="receipt-line"></div>
+<div class="receipt-small">
+Демонстрационный чек.<br>
+Не является фискальным документом.
+</div>
+<div class="receipt-footer">*** ROBO PHONE ***</div>
+</div>
+
+<div class="row no-print">
+<button onclick="printReceipt()">Печать чека</button>
+<button class="secondary" onclick="hideReceipt()">Закрыть</button>
+</div>
+</section>
+
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+
+let products=JSON.parse(localStorage.getItem("rp_products")||"[]");
+let cart=[];
+let scanner=null;
+let scanning=false;
+let lastCode="";
+let lastTime=0;
+let receiptCounter=Number(localStorage.getItem("rp_receipt_counter")||0);
+
+function saveProducts(){
+ localStorage.setItem("rp_products",JSON.stringify(products));
+}
+
+function render(){
+ const box=$("cart");
+ box.replaceChildren();
+ let total=0;
+
+ if(!cart.length){
+  box.textContent="Корзина пустая.";
+ }
+
+ cart.forEach((p,i)=>{
+  total+=p.price*p.qty;
+
+  const row=document.createElement("div");
+  row.className="item";
+
+  const info=document.createElement("div");
+  const title=document.createElement("strong");
+  title.textContent=p.name;
+  const detail=document.createElement("small");
+  detail.textContent=p.code+" · "+p.price.toFixed(2)+" €";
+  info.append(title,document.createElement("br"),detail);
+
+  const controls=document.createElement("div");
+  controls.className="row";
+
+  const minus=document.createElement("button");
+  minus.textContent="−";
+  minus.className="secondary";
+  minus.onclick=()=>changeQty(i,-1);
+
+  const qty=document.createElement("span");
+  qty.textContent=p.qty;
+
+  const plus=document.createElement("button");
+  plus.textContent="+";
+  plus.onclick=()=>changeQty(i,1);
+
+  controls.append(minus,qty,plus);
+  row.append(info,controls);
+  box.append(row);
+ });
+
+ $("total").textContent=total.toFixed(2);
+}
+
+function addToCart(p){
+ const existing=cart.find(x=>x.code===p.code);
+ if(existing)existing.qty++;
+ else cart.push({...p,qty:1});
+ render();
+}
+
+function addProduct(){
+ const code=$("code").value.trim();
+ const name=$("name").value.trim();
+ const priceText=$("price").value;
+ const price=Number(priceText);
+
+ if(!code||!name||priceText===""||!Number.isFinite(price)||price<0){
+  alert("Заполни штрихкод, название и правильную цену.");
+  return;
+ }
+
+ let product=products.find(p=>p.code===code);
+
+ if(!product){
+  product={code,name,price};
+  products.push(product);
+  saveProducts();
+ }
+
+ addToCart(product);
+
+ $("code").value="";
+ $("name").value="";
+ $("price").value="";
+}
+
+function changeQty(i,delta){
+ cart[i].qty+=delta;
+ if(cart[i].qty<=0)cart.splice(i,1);
+ render();
+}
+
+function clearCart(){
+ if(confirm("Очистить корзину?")){
+  cart=[];
+  render();
+ }
+}
+
+function handleScan(code){
+ code=code.trim();
+ const now=Date.now();
+
+ if(code===lastCode&&now-lastTime<2500)return;
+ lastCode=code;
+ lastTime=now;
+
+ $("code").value=code;
+
+ const product=products.find(p=>p.code===code);
+
+ if(product){
+  addToCart(product);
+  $("status").textContent="Добавлен: "+product.name;
+ }else{
+  $("status").textContent="Новый товар. Введи название и цену.";
+  $("name").focus();
+ }
+}
+
+async function startScanner(){
+ if(scanning)return;
+
+ if(!window.Html5Qrcode){
+  $("status").textContent="Не загрузилась библиотека сканера. Проверь интернет.";
+  return;
+ }
+
+ try{
+  scanner=new Html5Qrcode("reader",{
+   formatsToSupport:[
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,
+    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.CODE_39
+   ]
+  });
+
+  $("status").textContent="Запрашиваем камеру...";
+
+  await scanner.start(
+   {facingMode:"environment"},
+   {
+    fps:15,
+    qrbox:(width,height)=>({
+     width:Math.floor(width*.9),
+     height:Math.min(150,Math.floor(height*.5))
+    })
+   },
+   handleScan,
+   ()=>{}
+  );
+
+  scanning=true;
+  $("status").textContent="Камера работает. Наведи её на штрихкод.";
+ }catch(e){
+  $("status").textContent="Ошибка камеры: "+e;
+ }
+}
+
+async function stopScanner(){
+ if(scanner&&scanning){
+  try{
+   await scanner.stop();
+   scanner.clear();
+  }catch(e){}
+ }
+ scanning=false;
+ $("status").textContent="Сканер остановлен.";
+}
+
+function createReceipt(){
+ if(!cart.length){
+  alert("Сначала добавь товары в корзину.");
+  return;
+ }
+
+ receiptCounter++;
+ localStorage.setItem("rp_receipt_counter",receiptCounter);
+
+ const number="RP-"+String(receiptCounter).padStart(6,"0");
+ const total=cart.reduce((s,p)=>s+p.price*p.qty,0);
+ const date=new Date().toLocaleString("ru-RU");
+
+ $("receiptDate").textContent=date;
+ $("receiptNumber").textContent=number;
+ $("receiptTotal").textContent=total.toFixed(2)+" €";
+
+ const items=$("receiptItems");
+ items.replaceChildren();
+
+ cart.forEach(p=>{
+  const row=document.createElement("div");
+  row.className="receipt-row";
+
+  const name=document.createElement("span");
+  name.textContent=p.name+" × "+p.qty;
+
+  const price=document.createElement("span");
+  price.textContent=(p.price*p.qty).toFixed(2)+" €";
+
+  row.append(name,price);
+  items.append(row);
+ });
+
+ $("qr").replaceChildren();
+
+ const qrData={
+  store:"RoboPhone",
+  receipt:number,
+  date:date,
+  total:total.toFixed(2)+" EUR",
+  items:cart.map(p=>({
+   name:p.name,
+   code:p.code,
+   quantity:p.qty,
+   price:p.price
+  }))
+ };
+
+ if(window.QRCode){
+  new QRCode($("qr"),{
+   text:JSON.stringify(qrData),
+   width:130,
+   height:130
+  });
+ }else{
+  $("qr").textContent="QR-код недоступен: проверь интернет.";
+ }
+
+ if(window.JsBarcode){
+  JsBarcode("#receiptBarcode",number,{
+   format:"CODE128",
+   displayValue:true,
+   height:45,
+   margin:5
+  });
+ }
+
+ $("receiptSection").classList.remove("hidden");
+ $("receiptSection").scrollIntoView({behavior:"smooth"});
+}
+
+function hideReceipt(){
+ $("receiptSection").classList.add("hidden");
+}
+
+function printReceipt(){
+ if(!cart.length)return;
+ window.print();
+}
+
+render();
+</script>
+</body>
+</html>
